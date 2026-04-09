@@ -307,47 +307,73 @@ const EditorPanel: React.FC = () => {
 
   const savePDF = () => {
     if (!selectedFile) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
     const content = editorRef.current?.innerHTML ?? '';
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${selectedFile.title}</title>
-          <style>
-            * { box-sizing: border-box; margin: 0; padding: 0; }
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.7; color: #1a1a1a; padding: 48px 64px; max-width: 800px; margin: 0 auto; }
-            h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem; letter-spacing: -0.02em; }
-            h2 { font-size: 1.4rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
-            h3 { font-size: 1.1rem; font-weight: 600; margin: 1.2rem 0 0.4rem; }
-            p { margin-bottom: 0.75rem; }
-            ul, ol { margin: 0.5rem 0 0.75rem 1.5rem; }
-            li { margin-bottom: 0.25rem; }
-            blockquote { border-left: 3px solid #ccc; padding-left: 1rem; color: #555; margin: 1rem 0; }
-            hr { border: none; border-top: 1px solid #ddd; margin: 1.5rem 0; }
-            strong { font-weight: 700; }
-            em { font-style: italic; }
-            u { text-decoration: underline; }
-            s { text-decoration: line-through; }
-            table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-            th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
-            th { background: #f5f5f5; font-weight: 600; }
-            .doc-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 2px solid #eee; }
-            @media print { body { padding: 0; } }
-          </style>
-        </head>
-        <body>
-          <div class="doc-title">${selectedFile.title}</div>
-          ${content}
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
+    const htmlDoc = `<!DOCTYPE html>
+<html>
+  <head>
+    <title>${selectedFile.title}</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.7; color: #1a1a1a; padding: 48px 64px; max-width: 800px; margin: 0 auto; }
+      h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem; letter-spacing: -0.02em; }
+      h2 { font-size: 1.4rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+      h3 { font-size: 1.1rem; font-weight: 600; margin: 1.2rem 0 0.4rem; }
+      p { margin-bottom: 0.75rem; }
+      ul, ol { margin: 0.5rem 0 0.75rem 1.5rem; }
+      li { margin-bottom: 0.25rem; }
+      blockquote { border-left: 3px solid #ccc; padding-left: 1rem; color: #555; margin: 1rem 0; }
+      hr { border: none; border-top: 1px solid #ddd; margin: 1.5rem 0; }
+      strong { font-weight: 700; }
+      em { font-style: italic; }
+      u { text-decoration: underline; }
+      s { text-decoration: line-through; }
+      table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+      th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+      th { background: #f5f5f5; font-weight: 600; }
+      .doc-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 2px solid #eee; }
+      @media print { body { padding: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="doc-title">${selectedFile.title}</div>
+    ${content}
+  </body>
+</html>`;
+
+    // Try iframe-based print (works in both browser and Tauri)
+    const existing = document.getElementById('pdf-print-frame');
+    if (existing) existing.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'pdf-print-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.top = '-10000px';
+    iframe.style.left = '-10000px';
+    iframe.style.width = '800px';
+    iframe.style.height = '600px';
+    iframe.style.border = 'none';
+    document.body.appendChild(iframe);
+
+    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!iframeDoc) {
+      // Fallback: use window.open for browser mode
+      const w = window.open('', '_blank');
+      if (w) {
+        w.document.write(htmlDoc);
+        w.document.close();
+        w.focus();
+        setTimeout(() => { w.print(); w.close(); }, 300);
+      }
+      return;
+    }
+
+    iframeDoc.open();
+    iframeDoc.write(htmlDoc);
+    iframeDoc.close();
+
     setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
+      iframe.contentWindow?.print();
+      setTimeout(() => iframe.remove(), 1000);
     }, 300);
   };
 
@@ -413,6 +439,22 @@ const EditorPanel: React.FC = () => {
           overflowX: 'auto',
         }}
       >
+        {/* Undo / Redo */}
+        <ToolbarBtn onMouseDown={(e) => cmd(e, 'undo')} title="Undo (⌘Z)">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 4.5h4.5a2.5 2.5 0 0 1 0 5H6"/>
+            <polyline points="5 2.5 3 4.5 5 6.5"/>
+          </svg>
+        </ToolbarBtn>
+        <ToolbarBtn onMouseDown={(e) => cmd(e, 'redo')} title="Redo (⌘⇧Z)">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 4.5H4.5a2.5 2.5 0 0 0 0 5H6"/>
+            <polyline points="7 2.5 9 4.5 7 6.5"/>
+          </svg>
+        </ToolbarBtn>
+
+        <Sep />
+
         {/* Headings */}
         <ToolbarBtn onMouseDown={(e) => insertHeading(e, 'h1')} title="Heading 1">
           <span style={{ fontSize: '10px', fontWeight: 700 }}>H1</span>
@@ -582,6 +624,54 @@ const EditorPanel: React.FC = () => {
             onInput={handleInput}
             onKeyDown={handleKeyDown}
             onContextMenu={handleContextMenu}
+            onPaste={(e) => {
+              e.preventDefault();
+              const html = e.clipboardData.getData('text/html');
+              const plain = e.clipboardData.getData('text/plain');
+              if (html) {
+                const temp = document.createElement('div');
+                temp.innerHTML = html;
+                // Recursively sanitize: strip visual styles, keep structure
+                const sanitize = (el: Element) => {
+                  if (el instanceof HTMLElement) {
+                    // Strip all visual inline styles that break dark theme
+                    const propsToRemove = [
+                      'color', 'backgroundColor', 'background', 'backgroundImage',
+                      'border', 'borderColor', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight',
+                      'fontSize', 'fontFamily', 'lineHeight', 'width', 'height', 'maxWidth', 'minWidth',
+                    ];
+                    propsToRemove.forEach(p => { (el.style as any)[p] = ''; });
+                    // Remove class/id attrs from pasted content to avoid style conflicts
+                    el.removeAttribute('class');
+                    el.removeAttribute('id');
+                  }
+                  // Replace <font> tags with plain <span>
+                  if (el.tagName === 'FONT') {
+                    const span = document.createElement('span');
+                    span.innerHTML = el.innerHTML;
+                    el.replaceWith(span);
+                    return;
+                  }
+                  // Tag tables with our class for consistent styling
+                  if (el.tagName === 'TABLE') {
+                    el.className = 'doc-inserted-table';
+                  }
+                  Array.from(el.children).forEach(child => sanitize(child));
+                };
+                sanitize(temp);
+                document.execCommand('insertHTML', false, temp.innerHTML);
+              } else if (plain) {
+                // Fallback: convert plain text line breaks to paragraphs
+                const escaped = plain
+                  .replace(/&/g, '&amp;')
+                  .replace(/</g, '&lt;')
+                  .replace(/>/g, '&gt;')
+                  .replace(/\n\n/g, '</p><p>')
+                  .replace(/\n/g, '<br>');
+                document.execCommand('insertHTML', false, `<p>${escaped}</p>`);
+              }
+              handleInput();
+            }}
             data-placeholder="Start writing..."
             className="doc-editor-content"
             style={{

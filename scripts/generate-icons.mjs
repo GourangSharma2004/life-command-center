@@ -17,16 +17,15 @@ function drawIcon(canvas, size) {
   const s = size;
   const cx = s / 2;
   const cy = s / 2;
-  const r = s * 0.46;
-  const pad = s * 0.08;
+  const pad = s * 0.0;
+  const rr = s * 0.22; // corner radius
 
-  // Background — deep space dark
-  const bg = ctx.createRadialGradient(cx, cy * 0.85, 0, cx, cy, s * 0.72);
-  bg.addColorStop(0, '#0d1f3c');
-  bg.addColorStop(1, '#050b18');
+  // ── Background: deep navy radial gradient ────────────────────────────────
+  const bg = ctx.createRadialGradient(cx, cy * 0.7, 0, cx, cy, s * 0.75);
+  bg.addColorStop(0, '#112044');
+  bg.addColorStop(0.5, '#0a1830');
+  bg.addColorStop(1, '#060e1f');
   ctx.fillStyle = bg;
-  // Rounded rect background
-  const rr = s * 0.22;
   ctx.beginPath();
   ctx.moveTo(pad + rr, pad);
   ctx.lineTo(s - pad - rr, pad);
@@ -40,95 +39,119 @@ function drawIcon(canvas, size) {
   ctx.closePath();
   ctx.fill();
 
-  // Outer glow ring
-  const ringGrad = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r * 1.05);
-  ringGrad.addColorStop(0, 'rgba(34,211,238,0.0)');
-  ringGrad.addColorStop(0.7, 'rgba(34,211,238,0.12)');
-  ringGrad.addColorStop(1, 'rgba(34,211,238,0.0)');
-  ctx.fillStyle = ringGrad;
+  // ── Ambient center glow (soft blue bloom behind everything) ──────────────
+  const bloom = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.45);
+  bloom.addColorStop(0, 'rgba(0,180,255,0.18)');
+  bloom.addColorStop(0.5, 'rgba(0,120,200,0.08)');
+  bloom.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bloom;
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.05, 0, Math.PI * 2);
+  ctx.arc(cx, cy, s * 0.45, 0, Math.PI * 2);
   ctx.fill();
 
-  // Main circle outline
-  ctx.strokeStyle = 'rgba(34,211,238,0.9)';
-  ctx.lineWidth = s * 0.028;
-  ctx.shadowColor = 'rgba(34,211,238,0.9)';
-  ctx.shadowBlur = s * 0.06;
+  const outerR = s * 0.33;
+  const innerR = s * 0.22;
+  ctx.lineCap = 'round';
+
+  // ── LEFT ARC: large white C-shape (~240 deg, opens to the right) ─────────
+  // Runs from ~120° to ~240° clockwise (bottom-left to top-left opening right)
+  const leftStart = (Math.PI / 180) * 125;
+  const leftEnd   = (Math.PI / 180) * 235;
+
+  // Glow pass (wide, low alpha)
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = s * 0.075;
+  ctx.shadowColor = 'rgba(200,230,255,0.6)';
+  ctx.shadowBlur = s * 0.08;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, outerR, leftStart, leftEnd);
+  ctx.stroke();
+
+  // Crisp bright pass
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = s * 0.038;
+  ctx.shadowColor = 'rgba(180,220,255,0.9)';
+  ctx.shadowBlur = s * 0.05;
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, leftStart, leftEnd);
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Inner orbit ring
-  ctx.strokeStyle = 'rgba(167,139,250,0.45)';
-  ctx.lineWidth = s * 0.012;
-  ctx.setLineDash([s * 0.03, s * 0.04]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // ── RIGHT ARC: small cyan arc (~120 deg, top-right quadrant) ─────────────
+  // Runs from ~330° to ~90° (upper-right quadrant, opens to left)
+  const rightStart = (Math.PI / 180) * 330;
+  const rightEnd   = (Math.PI / 180) * 450; // 90° normalised
 
-  // Center dot — cyan
-  const dotGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.09);
-  dotGrad.addColorStop(0, 'rgba(255,255,255,1)');
-  dotGrad.addColorStop(0.4, 'rgba(34,211,238,1)');
-  dotGrad.addColorStop(1, 'rgba(34,211,238,0)');
-  ctx.fillStyle = dotGrad;
-  ctx.shadowColor = 'rgba(34,211,238,1)';
+  // Glow pass
+  ctx.strokeStyle = 'rgba(0,220,255,0.3)';
+  ctx.lineWidth = s * 0.065;
+  ctx.shadowColor = 'rgba(0,220,255,0.7)';
   ctx.shadowBlur = s * 0.1;
   ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.07, 0, Math.PI * 2);
+  ctx.arc(cx, cy, innerR, rightStart, rightEnd);
+  ctx.stroke();
+
+  // Crisp bright pass
+  ctx.strokeStyle = 'rgba(0,230,255,0.95)';
+  ctx.lineWidth = s * 0.032;
+  ctx.shadowColor = 'rgba(0,230,255,1)';
+  ctx.shadowBlur = s * 0.06;
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, rightStart, rightEnd);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // ── HORIZONTAL CROSSHAIR LINE ─────────────────────────────────────────────
+  const lineY  = cy;
+  const lineX1 = cx - s * 0.38;
+  const lineX2 = cx + s * 0.38;
+
+  // Glow pass (wide soft)
+  ctx.strokeStyle = 'rgba(0,220,255,0.25)';
+  ctx.lineWidth = s * 0.06;
+  ctx.shadowColor = 'rgba(0,220,255,0.6)';
+  ctx.shadowBlur = s * 0.08;
+  ctx.beginPath();
+  ctx.moveTo(lineX1, lineY);
+  ctx.lineTo(lineX2, lineY);
+  ctx.stroke();
+
+  // Crisp bright line
+  ctx.strokeStyle = 'rgba(0,230,255,0.95)';
+  ctx.lineWidth = s * 0.022;
+  ctx.shadowColor = 'rgba(0,230,255,1)';
+  ctx.shadowBlur = s * 0.05;
+  ctx.beginPath();
+  ctx.moveTo(lineX1, lineY);
+  ctx.lineTo(lineX2, lineY);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // ── CENTER DOT ────────────────────────────────────────────────────────────
+  const dotR = s * 0.055;
+
+  // Outer soft glow
+  const dotGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, dotR * 3.5);
+  dotGlow.addColorStop(0, 'rgba(0,220,255,0.5)');
+  dotGlow.addColorStop(0.4, 'rgba(0,180,255,0.2)');
+  dotGlow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = dotGlow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, dotR * 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Solid dot with white core
+  const dotFill = ctx.createRadialGradient(cx, cy, 0, cx, cy, dotR);
+  dotFill.addColorStop(0, 'rgba(255,255,255,1)');
+  dotFill.addColorStop(0.45, 'rgba(120,230,255,1)');
+  dotFill.addColorStop(1, 'rgba(0,180,255,0.9)');
+  ctx.fillStyle = dotFill;
+  ctx.shadowColor = 'rgba(0,220,255,1)';
+  ctx.shadowBlur = s * 0.08;
+  ctx.beginPath();
+  ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-
-  // 4 tick marks on the ring (N/E/S/W)
-  ctx.strokeStyle = 'rgba(34,211,238,0.9)';
-  ctx.lineWidth = s * 0.022;
-  ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(34,211,238,0.7)';
-  ctx.shadowBlur = s * 0.03;
-  [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy], i) => {
-    const len = i % 2 === 0 ? s * 0.07 : s * 0.04;
-    const inner = r - len / 2;
-    const outer = r + len / 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + dx * inner, cy + dy * inner);
-    ctx.lineTo(cx + dx * outer, cy + dy * outer);
-    ctx.stroke();
-  });
-  ctx.shadowBlur = 0;
-
-  // 3 node dots on the outer ring at angular positions
-  const nodeAngles = [Math.PI * 0.15, Math.PI * 0.82, Math.PI * 1.45];
-  const nodeColors = ['rgba(34,211,238,0.95)', 'rgba(167,139,250,0.9)', 'rgba(74,222,128,0.9)'];
-  nodeAngles.forEach((angle, i) => {
-    const nx = cx + Math.cos(angle) * r;
-    const ny = cy + Math.sin(angle) * r;
-    ctx.fillStyle = nodeColors[i];
-    ctx.shadowColor = nodeColors[i];
-    ctx.shadowBlur = s * 0.05;
-    ctx.beginPath();
-    ctx.arc(nx, ny, s * 0.038, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.shadowBlur = 0;
-
-  // Connection lines between nodes (subtle)
-  ctx.strokeStyle = 'rgba(34,211,238,0.18)';
-  ctx.lineWidth = s * 0.01;
-  for (let i = 0; i < nodeAngles.length; i++) {
-    for (let j = i + 1; j < nodeAngles.length; j++) {
-      const ax = cx + Math.cos(nodeAngles[i]) * r;
-      const ay = cy + Math.sin(nodeAngles[i]) * r;
-      const bx = cx + Math.cos(nodeAngles[j]) * r;
-      const by = cy + Math.sin(nodeAngles[j]) * r;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-    }
-  }
 }
 
 function makeIcon(size) {

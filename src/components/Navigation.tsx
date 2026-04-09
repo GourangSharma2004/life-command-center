@@ -42,15 +42,49 @@ const Navigation: React.FC = () => {
     >
       {/* Left — Brand */}
       <div className="flex items-center gap-3">
-        <div
-          style={{
-            width: '7px',
-            height: '7px',
-            borderRadius: '50%',
-            backgroundColor: 'rgb(34,211,238)',
-            boxShadow: '0 0 10px rgba(34,211,238,0.7), 0 0 20px rgba(34,211,238,0.3)',
-          }}
-        />
+        <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Outer left C-arc */}
+          <path
+            d="M20 12 A22 22 0 0 0 20 52"
+            stroke="rgb(34,211,238)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            fill="none"
+            filter="url(#glow)"
+          />
+          {/* Inner right arc */}
+          <path
+            d="M44 18 A16 16 0 0 1 44 46"
+            stroke="rgb(34,211,238)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+            filter="url(#glow)"
+          />
+          {/* Horizontal crosshair line */}
+          <line
+            x1="6" y1="32" x2="58" y2="32"
+            stroke="rgb(34,211,238)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            filter="url(#glow)"
+          />
+          {/* Center dot */}
+          <circle cx="32" cy="32" r="4.5" fill="white" filter="url(#dotGlow)" />
+          <circle cx="32" cy="32" r="3" fill="rgb(34,211,238)" />
+          <circle cx="32" cy="32" r="1.5" fill="white" />
+          {/* Glow filters */}
+          <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <filter id="dotGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+        </svg>
         <span
           style={{
             fontSize: '15px',

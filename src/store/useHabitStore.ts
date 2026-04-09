@@ -9,6 +9,7 @@ export interface Habit {
   isPriority: boolean;
   active: boolean;
   createdAt: string;
+  deletedAt?: string;
 }
 
 export type HabitStatus = 'done' | 'missed' | 'none';
@@ -21,6 +22,7 @@ export interface HabitLog {
 
 interface HabitState {
   habits: Habit[];
+  archivedHabits: Habit[];
   habitLogs: HabitLog[];
   cycleHabitStatus: (habitId: string, date: string) => void;
   getHabitStatus: (habitId: string, date: string) => HabitStatus;
@@ -31,12 +33,14 @@ interface HabitState {
   deleteHabit: (id: string) => void;
   toggleHabitActive: (id: string) => void;
   reorderHabits: (fromIndex: number, toIndex: number) => void;
+  getHabitsForDateRange: (dates: string[]) => Habit[];
 }
 
 export const useHabitStore = create<HabitState>()(
   persist(
     (set, get) => ({
       habits: [],
+      archivedHabits: [],
       habitLogs: [],
 
       cycleHabitStatus: (habitId, date) => {
@@ -89,10 +93,19 @@ export const useHabitStore = create<HabitState>()(
       },
 
       deleteHabit: (id) => {
-        set((state) => ({
-          habits: state.habits.filter((h) => h.id !== id),
-          habitLogs: state.habitLogs.filter((log) => log.habitId !== id),
-        }));
+        set((state) => {
+          const habit = state.habits.find((h) => h.id === id);
+          const hasLogs = state.habitLogs.some((log) => log.habitId === id);
+          return {
+            habits: state.habits.filter((h) => h.id !== id),
+            // Archive habit if it has historical logs, otherwise discard
+            archivedHabits: habit && hasLogs
+              ? [...state.archivedHabits, { ...habit, deletedAt: new Date().toISOString() }]
+              : state.archivedHabits,
+            // Always keep logs for historical view
+            habitLogs: state.habitLogs,
+          };
+        });
       },
 
       toggleHabitActive: (id) => {
@@ -108,6 +121,18 @@ export const useHabitStore = create<HabitState>()(
           newHabits.splice(toIndex, 0, moved);
           return { habits: newHabits };
         });
+      },
+
+      getHabitsForDateRange: (dates) => {
+        const state = get();
+        const dateSet = new Set(dates);
+        const activeIds = new Set(state.habits.map((h) => h.id));
+        // Find archived habits that have logs within the given date range
+        const relevantArchived = state.archivedHabits.filter((h) =>
+          !activeIds.has(h.id) &&
+          state.habitLogs.some((log) => log.habitId === h.id && dateSet.has(log.date))
+        );
+        return [...state.habits, ...relevantArchived];
       },
     }),
     {

@@ -99,7 +99,7 @@ const HabitCell = ({ habitId, date, isToday }: HabitCellProps) => {
 };
 
 const HabitGrid = () => {
-  const { habits, habitLogs } = useHabitStore();
+  const { habits, habitLogs, getHabitsForDateRange } = useHabitStore();
   const [timeframeView, setTimeframeView] = useState<TimeframeView>('week');
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
@@ -123,9 +123,17 @@ const HabitGrid = () => {
     }
   }, [timeframeView, weekOffset, monthOffset, customStartDate, customEndDate]);
 
+  // Get active + archived habits that have logs in the current date range
+  const displayHabits = useMemo(() => {
+    const dateStrings = timeframeData.dates.map((d) => d.date);
+    return getHabitsForDateRange(dateStrings);
+  }, [timeframeData.dates, habits, habitLogs, getHabitsForDateRange]);
+
+  const activeHabitIds = useMemo(() => new Set(habits.map((h) => h.id)), [habits]);
+
   const timeframeMetrics = useMemo(() => {
-    return calculateTimeframeMetrics(timeframeData.dates, habits, habitLogs);
-  }, [timeframeData.dates, habits, habitLogs]);
+    return calculateTimeframeMetrics(timeframeData.dates, displayHabits, habitLogs);
+  }, [timeframeData.dates, displayHabits, habitLogs]);
 
   const calculateWeekOffsetFromDate = (dateStr: string): number => {
     const selectedDate = new Date(dateStr + 'T00:00:00');
@@ -681,17 +689,19 @@ const HabitGrid = () => {
             </tr>
           </thead>
           <tbody>
-            {habits.map((habit, idx) => (
+            {displayHabits.map((habit, idx) => {
+              const isArchived = !activeHabitIds.has(habit.id);
+              return (
               <motion.tr
                 key={habit.id}
                 initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
+                animate={{ opacity: isArchived ? 0.5 : 1, x: 0 }}
                 transition={{ delay: idx * 0.05, duration: 0.3 }}
                 className="group"
               >
                 <td className="py-1.5 pr-4">
                   <div className="flex items-center gap-2.5">
-                    {habit.isPriority && (
+                    {habit.isPriority && !isArchived && (
                       <span
                         className="text-xs"
                         style={{
@@ -702,15 +712,27 @@ const HabitGrid = () => {
                         ⭐
                       </span>
                     )}
-                    <span className="text-base">{habit.icon}</span>
+                    <span className="text-base" style={isArchived ? { opacity: 0.5 } : {}}>{habit.icon}</span>
                     <span
                       className="text-sm font-medium transition-colors duration-200"
                       style={{
-                        color: habit.isPriority ? 'rgb(251 191 36)' : 'rgb(209 213 219)',
+                        color: isArchived ? 'rgb(107 114 128)' : habit.isPriority ? 'rgb(251 191 36)' : 'rgb(209 213 219)',
                       }}
                     >
                       {habit.name}
                     </span>
+                    {isArchived && (
+                      <span
+                        className="text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase"
+                        style={{
+                          color: 'rgba(107,114,128,0.7)',
+                          backgroundColor: 'rgba(55,65,81,0.3)',
+                          border: '1px solid rgba(55,65,81,0.4)',
+                        }}
+                      >
+                        removed
+                      </span>
+                    )}
                     {riskAlerts.some((alert) => alert.habitId === habit.id) && (
                       <span
                         className="text-[10px] font-bold px-1.5 py-0.5 rounded uppercase"
@@ -813,7 +835,8 @@ const HabitGrid = () => {
                   );
                 })}
               </motion.tr>
-            ))}
+            );
+            })}
           </tbody>
         </table>
       </div>

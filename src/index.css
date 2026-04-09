@@ -387,6 +387,14 @@ html.light .ghost-btn:hover {
   outline: none;
 }
 
+/* Force pasted content to inherit light text color instead of keeping source black */
+.doc-editor-content span[style*="color"],
+.doc-editor-content font[color],
+.doc-editor-content p[style*="color"],
+.doc-editor-content div[style*="color"] {
+  color: inherit !important;
+}
+
 .doc-editor-content h1 {
   font-size: 1.6rem;
   font-weight: 700;
